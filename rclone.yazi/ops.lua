@@ -16,9 +16,15 @@ end
 
 local function relative(path) return (tostring(path):gsub("^/+", "")) end
 
-local function filesystem(opts)
+local function filesystem(url, opts)
 	local backend = opts.backend
-	if type(backend) ~= "table" or type(backend.type) ~= "string" then
+	if backend == nil then
+		local name = url.spec.domain
+		if not rc.named_remote(name) then
+			return nil, rc.error("InvalidInput", "Invalid rclone remote name: %s", name)
+		end
+		return name .. ":"
+	elseif type(backend) ~= "table" or type(backend.type) ~= "string" then
 		return nil, rc.error("InvalidInput", "rclone VFS requires `backend.type`")
 	end
 
@@ -38,7 +44,7 @@ local function filesystem(opts)
 end
 
 local function target(opts, url)
-	local base, err = filesystem(opts)
+	local base, err = filesystem(url, opts)
 	if not base then
 		return nil, err
 	end
@@ -62,7 +68,7 @@ local function endpoint(opts, url)
 		return nil, nil, rc.error("CrossesDevices", "rclone copy requires local or rclone endpoints")
 	end
 
-	local base, err = filesystem(opts)
+	local base, err = filesystem(url, opts)
 	if base then
 		return base, relative(url.path)
 	else
@@ -80,7 +86,7 @@ local function stat(item)
 end
 
 local function item(opts, url)
-	local base, err = filesystem(opts)
+	local base, err = filesystem(url, opts)
 	if not base then
 		return nil, err
 	end
@@ -110,6 +116,7 @@ function M.Capabilities()
 		create_dir = 1,
 		create_file = 1,
 		create_file_new = 1,
+		domains = 1,
 		file = 1,
 		lstat = 1,
 		open = 1,
@@ -137,9 +144,25 @@ end
 
 function M.Lstat(job) return M.Stat(job) end
 
+function M.Domains()
+	local output, err = Command("rclone"):arg({ "listremotes", "--ask-password=false" }):output()
+	if not output then
+		return nil, err
+	elseif not output.status.success then
+		return nil, rc.error("Other", "rclone listremotes: %s", output.stderr)
+	end
+
+	return ya.iter(vf.rclone or {})
+		:keys()
+		:chain(output.stdout:gmatch("([^\r\n]+):[\r\n]"))
+		:filter(rc.named_remote)
+		:unique()
+		:into()
+end
+
 function M.ReadDir(job)
 	return ya.co(function()
-		local base, err = filesystem(job.opts)
+		local base, err = filesystem(job.url, job.opts)
 		if not base then
 			return nil, err
 		end
@@ -249,7 +272,7 @@ function M.CreateFileNew(job)
 end
 
 function M.CreateDir(job)
-	local base, err = filesystem(job.opts)
+	local base, err = filesystem(job.url, job.opts)
 	if not base then
 		return false, err
 	end
@@ -259,7 +282,7 @@ function M.CreateDir(job)
 end
 
 function M.RemoveDir(job)
-	local base, err = filesystem(job.opts)
+	local base, err = filesystem(job.url, job.opts)
 	if not base then
 		return false, err
 	end
@@ -293,7 +316,7 @@ function M.RemoveDirAll(job)
 end
 
 function M.RemoveFile(job)
-	local base, err = filesystem(job.opts)
+	local base, err = filesystem(job.url, job.opts)
 	if not base then
 		return false, err
 	end
@@ -303,18 +326,18 @@ function M.RemoveFile(job)
 end
 
 function M.Rename(job)
-	local base, err = filesystem(job.opts)
+	local base, err = filesystem(job.from, job.opts)
 	if not base then
-		return false, err
+		return nil, err
 	end
 
 	local result, err = rc.call("operations/movefile", job.opts, {
 		srcFs = base,
 		srcRemote = relative(job.from.path),
 		dstFs = base,
-		dstRemote = relative(job.to),
+		dstRemote = relative(job.to.path),
 	})
-	return result ~= nil, err
+	return result and job.to, err
 end
 
 function M.Read(job)
