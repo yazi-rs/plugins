@@ -132,8 +132,8 @@ function M:entry(job)
 				update_cursor(1)
 			elseif run == "enter" then
 				local active = active_partition()
-				if active and active.dist then
-					ya.emit("cd", { active.dist })
+				if active and active.dst then
+					ya.emit("cd", { active.dst })
 				end
 			else
 				tx2:send(run)
@@ -172,9 +172,9 @@ function M:redraw()
 		if not p.sub then
 			rows[#rows + 1] = ui.Row { p.main }
 		elseif p.sub == "" then
-			rows[#rows + 1] = ui.Row { p.main, p.label or "", p.dist or "", p.fstype or "" }
+			rows[#rows + 1] = ui.Row { p.main, p.label or "", p.dst or "", p.fstype or "" }
 		else
-			rows[#rows + 1] = ui.Row { "  " .. p.sub, p.label or "", p.dist or "", p.fstype or "" }
+			rows[#rows + 1] = ui.Row { "  " .. p.sub, p.label or "", p.dst or "", p.fstype or "" }
 		end
 	end
 
@@ -198,7 +198,7 @@ function M:redraw()
 		),
 		ui.Table(rows)
 			:area(self._area:pad(ui.Pad(1, 2, 1, 2)))
-			:header(ui.Row({ "Src", "Label", "Dist", "FSType" }):style(ui.Style():bold()))
+			:header(ui.Row({ "Src", "Label", "Dst", "FSType" }):style(ui.Style():bold()))
 			:row(self.cursor)
 			:row_style(ui.Style():fg("blue"):underline())
 			:widths {
@@ -220,6 +220,7 @@ function M.obtain()
 	local tbl = {}
 	local last
 	for _, p in ipairs(partitions) do
+		p.dst = p.dst or p.dist -- TODO: remove after the next stable Yazi release
 		local main, sub = M.split(p.src)
 		if main and last ~= main then
 			if p.src == main then
