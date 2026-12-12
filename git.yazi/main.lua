@@ -1,6 +1,7 @@
 --- @since 26.8.15
 
 local WINDOWS = ya.target_family() == "windows"
+local SKIP_PATHS = {}
 
 -- The code of supported git status,
 -- also used to determine which status to show for directories when they contain different statuses
@@ -196,6 +197,11 @@ local function setup(st, opts)
 
 	opts = opts or {}
 	opts.order = opts.order or 1500
+	if type(opts.skip_paths) == "table" then
+		for _, p in ipairs(opts.skip_paths) do
+			SKIP_PATHS[#SKIP_PATHS + 1] = tostring(p):lower()
+		end
+	end
 
 	local styles, signs = theme()
 	ps.sub("theme", function()
@@ -225,7 +231,17 @@ local function setup(st, opts)
 end
 
 ---@type UnstableFetcher
+local function should_skip_path(p)
+	if WINDOWS and p:sub(1, 2) == "\\\\" then return true end
+	local lower = p:lower()
+	for _, prefix in ipairs(SKIP_PATHS) do
+		if lower:sub(1, #prefix) == prefix then return true end
+	end
+	return false
+end
+
 local function fetch(_, job)
+	if should_skip_path(tostring(job.files[1].url.parent)) then return true end
 	local cwd = job.files[1].url.base or job.files[1].url.parent
 	local repo = root(cwd)
 	if not repo then
