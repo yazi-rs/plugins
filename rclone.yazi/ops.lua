@@ -58,12 +58,12 @@ local function target(opts, url)
 end
 
 -- Split a copy URL into rclone's filesystem and path:
---   local /tmp/a becomes "/", "/tmp/a"
+--   local /tmp/a becomes "/tmp", "a"
 --   rclone /a under :local:/data becomes ":local:/data", "a"
 local function endpoint(opts, url)
 	url = url.physical
 	if url.spec.is_regular then
-		return "/", tostring(url.path)
+		return tostring(url.path.parent), url.name
 	elseif url.spec.scheme ~= "rclone" then
 		return nil, nil, rc.error("CrossesDevices", "rclone copy requires local or rclone endpoints")
 	end
