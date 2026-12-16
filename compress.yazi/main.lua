@@ -21,6 +21,8 @@ end)
 
 local M = {}
 
+function M:setup(opts) self.unselect = opts.unselect end
+
 function M:new() return setmetatable({ children = {} }, { __index = self }) end
 
 function M:init(args)
@@ -35,6 +37,10 @@ function M:init(args)
 	end
 
 	self:init_root()
+	if self.unselect and not args.hovered then
+		ya.emit("escape", { select = true, scope = rt.scope() })
+	end
+
 	return true
 end
 

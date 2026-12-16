@@ -32,6 +32,17 @@ desc = "Compress selected files"
 
 Then select some files, click <kbd>C</kbd>, and enter a filename that includes a valid archive extension.
 
+## Setup
+
+You can optionally configure the plugin in your `init.lua`:
+
+```lua
+require("compress"):setup {
+	-- Clear the selection on form submission
+	unselect = false,
+}
+```
+
 ## Available formats
 
 | Format      | Extension | Backend     |
