@@ -35,6 +35,8 @@ local update_cursor = ya.sync(function(self, cursor)
 	ui.render()
 end)
 
+local check_running = ya.sync(function() end)
+
 local M = {
 	keys = {
 		{ on = "q", run = "quit" },
@@ -103,6 +105,13 @@ function M:entry(job)
 			end
 			local idx = ya.which { cands = self.keys, silent = true }
 			self.permit[1]:send(true)
+
+			-- A nil result can mean an unmapped key or a closed event loop.
+			-- Only retry if the main loop still answers.
+			if not idx and not pcall(check_running) then
+				tx1:send("quit")
+				return
+			end
 
 			local cand = self.keys[idx] or { run = {} }
 			for _, r in ipairs(type(cand.run) == "table" and cand.run or { cand.run }) do
